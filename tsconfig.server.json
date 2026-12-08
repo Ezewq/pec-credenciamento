@@ -6,6 +6,7 @@
     "outDir": "dist/server",
     "strict": true,
     "esModuleInterop": true,
+    "types": ["node"],
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "sourceMap": true
