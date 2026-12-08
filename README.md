@@ -1,6 +1,6 @@
 # Prêmio Esporte Ceará · Credenciamento
 
-Aplicativo de demonstração para emitir credenciais, registrar chegadas e controlar a chamada na TV. O GitHub guarda o código. Durante o ensaio, um notebook executa o servidor e os aparelhos acessam a mesma base pelo Wi-Fi local.
+Aplicativo PWA com servidor local em TypeScript e SQLite (`node:sqlite`, WAL) para emitir exibíveis VVIP/VIP, gerenciar indicados, registrar chegadas (inclusive com fila offline no celular) e controlar a chamada na TV. Durante o evento ou ensaio, um notebook executa o servidor e os aparelhos acessam a mesma base pelo Wi-Fi local.
 
 ## Abrir no Antigravity em outro computador
 
@@ -15,49 +15,65 @@ No Antigravity, abra a **pasta clonada**, onde está o arquivo `package.json`. N
 
 ```sh
 npm ci
+npm run build
 npm start
 ```
 
-Abra [o credenciamento neste computador](http://localhost:8765/#recepcao). Mantenha o terminal aberto enquanto usa a demo; para encerrar, pressione **Ctrl+C**. A primeira instalação precisa de internet. No Windows, o atalho **Abrir demo.cmd** também inicia o sistema para a equipe de operação. Para desenvolver e rodar os testes, use a instalação completa com `npm ci`.
+Abra [o credenciamento neste computador](http://localhost:8765/#recepcao). Mantenha o terminal aberto enquanto usa o sistema; para encerrar, pressione **Ctrl+C**. No Windows, o atalho **Abrir demo.cmd** compila automaticamente (se necessário) e inicia o servidor para a equipe de operação.
 
-## Fazer o primeiro ensaio
+## Modos de base e migração de dados legados
 
-1. Em [Credenciais](http://localhost:8765/#credenciais), clique em **Importar autoridades** e selecione uma planilha `.xlsx` com os cabeçalhos **Nome** e **Cargo**. Confira a amostra, escolha dourado ou prata e confirme o lote. Baixe o PDF definitivo para enviar à autoridade. A amostra serve apenas para revisar a arte.
-2. Deixe o [Cerimonial](http://localhost:8765/#cerimonial) aberto em outra tela. Na recepção, use **Ler QR Code**, informe o posto e o operador e leia o convite. Sem câmera, use **Ler imagem do QR** com o PNG baixado na galeria.
-3. Confira o nome e o cargo no aviso do cerimonial. Uma segunda leitura mostra **Já credenciado**. Para repetir o ensaio, use **Voltar para não presente** na recepção. Consulte o posto, o operador e o dispositivo em **Credenciais → Histórico**.
-4. Abra o [Controle de chamada](http://localhost:8765/#controle) e a [TV](http://localhost:8765/#tv). Escolha a federação e a categoria. Com todos os indicados do grupo presentes, use **Preparar** e **Chamar ao palco**. A TV exibe o grupo e a orientação. Os nomes ficam nas telas da equipe.
-
-**No celular**, acesse o endereço do notebook na rede do evento. Cada aparelho que abre `localhost` procura um servidor nele próprio. A câmera no Wi-Fi requer HTTPS com certificado confiável. O passo a passo de HTTPS, envio dos convites e ensaio sem internet está no [guia de operação](Opera%C3%A7%C3%A3o%20da%20demo.md).
-
-## Continuar o desenvolvimento
-
-| Onde trabalhar | Responsabilidade atual |
-|---|---|
-| `servidor.cjs` | Servir a interface e a API, persistir a base, confirmar presença, impedir duplicação e validar a chamada. |
-| `index.html`, `style.css`, `app.js` | Navegação, experiência mobile, painéis da recepção, cerimonial, controle e TV. |
-| `vip.js` | Identificação do posto, câmera, importação de autoridades, galeria e histórico. |
-| `credenciais.cjs`, `assets/` | Gerar QR, PDF, ZIP e planilha; preservar os modelos de convite, logos e fontes locais. |
-| `demo.test.cjs`, `interface.test.cjs` | Testar a API e o fluxo da planilha ao QR do PDF em duas estações simuladas. |
-
-**Ao voltar em outro dispositivo**, comece com `git status`. Se a cópia local estiver limpa e em `main`, rode `git pull --ff-only`. Faça as alterações em uma branch de trabalho e publique os commits para que fiquem disponíveis no próximo dispositivo. Execute `npm ci` quando mudar o arquivo de dependências.
-
-O clone cria sua própria base de demonstração na primeira execução. **Cadastros, QR já emitidos e presenças pertencem à base local** (`presencas-demo.json`). Para continuar **o mesmo evento** em outro notebook, encerre o servidor de origem, faça uma cópia privada da base e use-a no destino antes de iniciar o servidor. Isso preserva os códigos dos PDFs já enviados. Mantenha apenas um notebook como base ativa do evento. A edição do código em outro computador independe dessa transferência.
-
-### Validar uma alteração
+- **Ensaio (`DEMO_MODE=1`, padrão):** se `evento.sqlite` ainda não existir, cria a base com os dados fictícios de demonstração e permite reversões na recepção.
+- **Evento real (`DEMO_MODE=0`):** se `evento-producao.sqlite` (ou `EVENT_DB`) ainda não existir, inicia a base **vazia**, pronta para importar as planilhas oficiais de Autoridades e Indicados, e bloqueia reversões no servidor.
+- **Migração explícita preservando tokens (`PEC26-...`):** para migrar uma base legada `presencas-demo.json` para SQLite sem invalidar PDFs já enviados, execute:
 
 ```sh
+npm run migrate:json -- presencas-demo.json evento.sqlite
+```
+
+A migração é transacional e **não altera** o arquivo `presencas-demo.json` original.
+
+## Planilhas suportadas
+
+1. **Autoridades (VVIP / VIP — exibíveis dourado e prata):**
+   - Em **Credenciais → Importar autoridades**, selecione uma planilha `.xlsx` (aba `Autoridades` tem prioridade).
+   - Aceita o formato oficial de 6 colunas na ordem **`Nº` · `Setor / Vaga autorizada` · `Nome completo` · `Cargo / Função` · `Contato (opcional)` · `Categoria`** e também planilhas simples de 2 colunas (`Nome`, `Cargo`).
+   - Linhas vazias são ignoradas. **`Very Vip` / `VVIP`** seleciona automaticamente o modelo **Dourado** e **`VIP`** o modelo **Prata**; o `Nº` oficial aparece centralizado na pílula inferior (`ID 001`).
+   - Na prévia e nos cards da galeria (**Editar**), é possível ajustar nome, cargo, ID e modelo mantendo o QR Code original intacto.
+2. **Indicados (atletas e técnicos — separados dos exibíveis):**
+   - Em **Credenciais → Importar indicados**, selecione uma planilha `.xlsx` (aba `Indicados` ou `Atletas`) com as colunas **`Nome`**, **`Federação`** e **`Categoria`** (aceitando as 5 categorias oficiais: `Atleta masculino`, `Atleta feminino`, `Atleta masculino PcD`, `Atleta feminino PcD` e `Técnico`).
+   - Indicados não geram exibíveis VVIP/VIP e não disparam alerta em tela cheia no Cerimonial.
+
+## PWA e fila offline no celular
+
+- Em `localhost` ou HTTPS com certificado confiável no Wi-Fi local, o aplicativo instala o Service Worker (`sw.js`) e armazena em `IndexedDB` o último estado conhecido e a fila de credenciamentos offline.
+- Leituras realizadas sem sinal ficam destacadas como **Salvo no aparelho · aguardando base** e sincronizam em ordem FIFO (com idempotência por `clientEventId`) assim que a conexão retorna, sem perder nem duplicar presenças.
+- Na tela do **Cerimonial**, chegadas de autoridades registradas offline também disparam o aviso em tela cheia com a indicação **Lido offline às HH:MM**.
+- A tela da **TV** (`#tv` / `/tv-estado`) exibe apenas estágio, federação, categoria e orientação, **sem expor nomes individuais**.
+
+O passo a passo de HTTPS, envio dos convites e ensaio sem internet está no [guia de operação](Opera%C3%A7%C3%A3o%20da%20demo.md).
+
+## Estrutura do código
+
+| Onde trabalhar | Responsabilidade |
+|---|---|
+| `shared/` | Categorias canônicas, normalização de planilhas, formatação de ID e contratos de API/fila. |
+| `server/` | Servidor HTTP/HTTPS (`index.ts`), banco SQLite em modo WAL (`db/`), migração JSON e geração de PDF/QR/XLSX/ZIP (`credentials.ts`). |
+| `web/` | Interface PWA em React + Vite + TypeScript, Service Worker (`public/sw.js`) e fila offline (`src/offline/`). |
+| `scripts/` | Utilitário CLI de migração explícita (`migrate-json.ts`). |
+| `tests/` | Testes automatizados de domínio, SQLite, PDFs/exibíveis, PDF legado, API, fila offline e E2E Playwright. |
+
+### Validar alterações
+
+```sh
+npm run typecheck
+npm run build
 npm test
 npm run test:interface
 ```
 
-O primeiro comando verifica presença, duplicidade, reversão e exportações em uma base temporária. O segundo usa **Microsoft Edge** e o executável **pdftoppm** do Poppler no PATH para ler o convite renderizado e verificar o aviso no cerimonial. Com Chrome instalado, pode-se definir `TEST_BROWSER=chrome`. O ensaio final precisa usar convite impresso, câmera física de Android e iPhone e a TV do local.
+`npm test` valida regras de domínio, SQLite/WAL, migração preservando tokens, formatação dos exibíveis, compatibilidade com PDF da versão anterior, API HTTP e fila offline. `npm run test:interface` roda a suíte E2E no **Microsoft Edge** (ou `TEST_BROWSER=chrome`) usando `pdftoppm` quando disponível ou `pdfjs-dist` como fallback nativo, incluindo teste de recarregamento offline do PWA.
 
 ### Próxima etapa acordada
 
-A demo atual usa **JavaScript, Node.js e um arquivo JSON local**. Ela funciona sem internet enquanto os aparelhos alcançarem o notebook. A identificação do operador é declarada; use a demo em rede de ensaio restrita.
-
-Para a versão real, a direção aprovada é **TypeScript + React/Vite**, com **SQLite no notebook**, **Supabase** para autenticação, dados e sincronização e **Vercel** para o painel administrativo. A fila persistente por celular deve distinguir uma chegada salva no aparelho de uma presença confirmada pela base. Essas integrações ainda precisam ser implementadas e validadas. Preserve os QR já emitidos em qualquer migração de dados.
-
-**Texto para iniciar a próxima conversa no Antigravity:**
-
-> Leia o README e o guia de operação. Rode os testes da demo e me diga quais passaram. Quero continuar a partir do código existente. Preserve as cinco categorias, os nomes no credenciamento, os avisos exclusivos de autoridades, a TV sem nomes e a rastreabilidade por posto, dispositivo e operador. Antes de migrar os dados, valide que um PDF de convite emitido pela versão anterior ainda registra exatamente uma presença.
+A base local de produção (TypeScript + React/Vite PWA + SQLite + fila offline) está estruturada com IDs estáveis (`external_id`) e tabela `sync_outbox` para conectar na sequência ao **Supabase** (autenticação, dados e sincronização em nuvem) e ao painel administrativo na **Vercel**, preservando integralmente os tokens `PEC26-...` já emitidos.
