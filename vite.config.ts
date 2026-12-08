@@ -26,6 +26,7 @@ function swManifestPlugin(): Plugin {
         '/anton.ttf',
         '/premio.png',
         '/cigesp.png',
+        '/excel.js',
       ];
 
       const precacheUrls = Array.from(new Set([...staticAssets, ...builtFiles]));
