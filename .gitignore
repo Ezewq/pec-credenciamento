@@ -1,7 +1,12 @@
 node_modules/
+dist/
 presencas-demo.json
 presencas-demo.json.tmp
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.env
+.env.local
 *.key
 *.pem
 *.pfx
-

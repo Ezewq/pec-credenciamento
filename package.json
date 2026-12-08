@@ -1,11 +1,18 @@
 {
-  "name": "premio-esporte-ceara-demo",
+  "name": "premio-esporte-ceara",
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "start": "node servidor.cjs",
-    "test": "node --test demo.test.cjs",
-    "test:interface": "node --test interface.test.cjs"
+    "build:server": "tsc -p tsconfig.server.json",
+    "build:web": "vite build",
+    "build": "npm run build:server && npm run build:web",
+    "typecheck": "tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p tsconfig.web.json",
+    "start": "node dist/server/server/index.js",
+    "dev:server": "tsx watch server/index.ts",
+    "dev:web": "vite",
+    "migrate:json": "tsx scripts/migrate-json.ts",
+    "test": "node --import tsx --test tests/domain.test.ts tests/repository.test.ts tests/credentials.test.ts tests/legacy-pdf.test.ts tests/server.test.ts tests/offline.test.ts",
+    "test:interface": "node --import tsx --test tests/interface.test.ts"
   },
   "dependencies": {
     "exceljs": "4.4.0",
@@ -13,9 +20,19 @@
     "jszip": "3.10.1",
     "pdf-lib": "1.17.1",
     "pngjs": "7.0.0",
-    "qrcode": "1.5.4"
+    "qrcode": "1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "playwright-core": "^1.65.2"
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "pdfjs-dist": "^6.5.438",
+    "playwright-core": "^1.65.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
   }
 }
