@@ -2,6 +2,9 @@
   "name": "premio-esporte-ceara",
   "private": true,
   "version": "1.0.0",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "build:server": "tsc -p tsconfig.server.json",
     "build:web": "vite build",
@@ -11,10 +14,11 @@
     "dev:server": "tsx watch server/index.ts",
     "dev:web": "vite",
     "migrate:json": "tsx scripts/migrate-json.ts",
-    "test": "node --import tsx --test tests/domain.test.ts tests/repository.test.ts tests/credentials.test.ts tests/legacy-pdf.test.ts tests/server.test.ts tests/offline.test.ts",
+    "test": "node --import tsx --test tests/domain.test.ts tests/repository.test.ts tests/credentials.test.ts tests/legacy-pdf.test.ts tests/server.test.ts tests/offline.test.ts tests/supabase-repo.test.ts",
     "test:interface": "node --import tsx --test tests/interface.test.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "exceljs": "4.4.0",
     "jsqr": "1.4.0",
     "jszip": "3.10.1",

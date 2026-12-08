@@ -1,0 +1,39 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build:web",
+  "outputDirectory": "dist/web",
+  "functions": {
+    "api/*.ts": {
+      "includeFiles": "assets/{dourado,prata}.jpg"
+    }
+  },
+  "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache" }
+      ]
+    },
+    {
+      "source": "/index.html",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache" }
+      ]
+    },
+    {
+      "source": "/manifest.webmanifest",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache" }
+      ]
+    }
+  ],
+  "rewrites": [
+    { "source": "/saude", "destination": "/api/saude" },
+    { "source": "/estado", "destination": "/api/estado" },
+    { "source": "/tv-estado", "destination": "/api/tv-estado" },
+    { "source": "/operar", "destination": "/api/operar" },
+    { "source": "/amostra", "destination": "/api/amostra" },
+    { "source": "/arquivo/:kind/:id", "destination": "/api/arquivo?kind=:kind&id=:id" },
+    { "source": "/arquivo/:kind", "destination": "/api/arquivo?kind=:kind" }
+  ]
+}

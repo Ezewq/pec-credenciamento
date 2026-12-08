@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import {
   AUTHORITY_CATEGORY,
@@ -7,7 +7,6 @@ import {
   MAX_NAME_LENGTH,
   MAX_ROLE_LENGTH,
   MAX_SECTOR_LENGTH,
-  MAX_SOURCE_LENGTH,
   MAX_TEAM_LENGTH,
   authorityDuplicateKey,
   isValidText,
@@ -24,23 +23,21 @@ import type {
   OperateResult,
   PersonDTO,
   SnapshotDTO,
-  StationSource,
   TvSnapshotDTO,
 } from '../../shared/contracts';
+import {
+  HttpError,
+  type StoredPerson,
+  bad,
+  formatFortalezaTime,
+  generateToken,
+  sha256Hex,
+  validateSource,
+} from './common';
 import { openDatabase, withTransaction } from './schema';
-import { ensureInitialized, generateToken } from './seed';
+import { ensureInitialized } from './seed';
 
-export class HttpError extends Error {
-  status: number;
-  constructor(message: string, status = 400) {
-    super(message);
-    this.status = status;
-  }
-}
-
-export interface StoredPerson extends PersonDTO {
-  token: string;
-}
+export { HttpError, type StoredPerson, sha256Hex };
 
 export interface EventRepository {
   snapshot(): SnapshotDTO;
@@ -91,33 +88,6 @@ interface CallRow {
   category: string | null;
 }
 
-export function sha256Hex(value: string): string {
-  return createHash('sha256').update(value).digest('hex');
-}
-
-function bad(message: string, status = 400): never {
-  throw new HttpError(message, status);
-}
-
-function validateSource(source: unknown): StationSource {
-  if (!source || typeof source !== 'object') {
-    bad('Identifique o posto e o operador.');
-  }
-  const s = source as Record<string, unknown>;
-  if (
-    !isValidText(s.device, MAX_SOURCE_LENGTH) ||
-    !isValidText(s.station, MAX_SOURCE_LENGTH) ||
-    !isValidText(s.operator, MAX_SOURCE_LENGTH)
-  ) {
-    bad('Identifique o posto e o operador.');
-  }
-  return {
-    device: s.device.trim(),
-    station: s.station.trim(),
-    operator: s.operator.trim(),
-  };
-}
-
 function toStoredPerson(row: PersonRow): StoredPerson {
   const person: StoredPerson = {
     id: row.id,
@@ -164,12 +134,6 @@ function toAuditEvent(row: AuditRow): AuditEventDTO {
     },
     method: row.method,
   };
-}
-
-function formatFortalezaTime(timestamp: number): string {
-  return new Date(timestamp).toLocaleTimeString('pt-BR', {
-    timeZone: 'America/Fortaleza',
-  });
 }
 
 export class SqliteEventRepository implements EventRepository {

@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import {
   AUTHORITY_CATEGORY,
@@ -6,7 +6,10 @@ import {
   type InvitationTheme,
   type PersonCategory,
 } from '../../shared/domain';
+import { generateToken } from './common';
 import { SCHEMA_VERSION } from './schema';
+
+export { generateToken };
 
 const DEMO_TEAMS = ['Atletismo', 'Natação', 'Judô', 'Ciclismo'] as const;
 const DEMO_NAMES = [
@@ -31,8 +34,6 @@ const DEMO_NAMES = [
   'Nina Lopes',
   'Júlio Rocha',
 ] as const;
-
-export const generateToken = (): string => 'PEC26-' + randomBytes(16).toString('hex');
 
 export function ensureInitialized(db: DatabaseSync, demo: boolean): void {
   const hasRevision = db

@@ -17,6 +17,7 @@ import { loadConfig, type ServerConfig } from './config';
 import { pdfFor, qrPng, spreadsheet, zipFor } from './credentials';
 import { migrateLegacyJsonToSqlite } from './db/migrate-json';
 import { HttpError, SqliteEventRepository } from './db/repository';
+import { startSupabaseSync } from './sync/supabase-sync';
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -92,6 +93,8 @@ export function createAppServer(config: ServerConfig = loadConfig()): AppServer 
   }
 
   const repo = new SqliteEventRepository(config.dbPath, { demo: config.demo });
+  const syncController =
+    process.env.DISABLE_CLOUD_SYNC === '1' ? null : startSupabaseSync(repo);
   const webDistDir = path.join(config.rootDir, 'dist', 'web');
   const assetsDir = path.join(config.rootDir, 'assets');
   const excelBundlePath = require.resolve('exceljs/dist/exceljs.min.js');
@@ -323,6 +326,7 @@ export function createAppServer(config: ServerConfig = loadConfig()): AppServer 
       });
     },
     stop(): Promise<void> {
+      syncController?.stop();
       return new Promise((resolve) => {
         server.close(() => {
           repo.close();

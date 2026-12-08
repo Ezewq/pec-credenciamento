@@ -10,6 +10,18 @@ function swManifestPlugin(): Plugin {
     apply: 'build',
     writeBundle(options, bundle) {
       const outDir = options.dir ? path.resolve(options.dir) : path.resolve(__dirname, 'dist/web');
+
+      // Copia assets estáticos e ExcelJS para dist/web (necessário para deploy estático na Vercel)
+      const copies: Array<[string, string]> = [
+        [path.resolve(__dirname, 'assets/anton.ttf'), path.join(outDir, 'anton.ttf')],
+        [path.resolve(__dirname, 'assets/premio.png'), path.join(outDir, 'premio.png')],
+        [path.resolve(__dirname, 'assets/cigesp.png'), path.join(outDir, 'cigesp.png')],
+        [require.resolve('exceljs/dist/exceljs.min.js'), path.join(outDir, 'excel.js')],
+      ];
+      for (const [src, dest] of copies) {
+        if (fs.existsSync(src)) fs.copyFileSync(src, dest);
+      }
+
       const swPath = path.join(outDir, 'sw.js');
       if (!fs.existsSync(swPath)) return;
 

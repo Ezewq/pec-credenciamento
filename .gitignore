@@ -7,6 +7,7 @@ presencas-demo.json.tmp
 *.sqlite-shm
 .env
 .env.local
+.env.vercel
 *.key
 *.pem
 *.pfx

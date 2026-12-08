@@ -74,6 +74,14 @@ npm run test:interface
 
 `npm test` valida regras de domínio, SQLite/WAL, migração preservando tokens, formatação dos exibíveis, compatibilidade com PDF da versão anterior, API HTTP e fila offline. `npm run test:interface` roda a suíte E2E no **Microsoft Edge** (ou `TEST_BROWSER=chrome`) usando `pdftoppm` quando disponível ou `pdfjs-dist` como fallback nativo, incluindo teste de recarregamento offline do PWA.
 
-### Próxima etapa acordada
+### Deploy na Vercel + Supabase (nuvem)
 
-A base local de produção (TypeScript + React/Vite PWA + SQLite + fila offline) está estruturada com IDs estáveis (`external_id`) e tabela `sync_outbox` para conectar na sequência ao **Supabase** (autenticação, dados e sincronização em nuvem) e ao painel administrativo na **Vercel**, preservando integralmente os tokens `PEC26-...` já emitidos.
+O projeto publica automaticamente pela branch `main` na Vercel ([pec-credenciamentov1.vercel.app](https://pec-credenciamentov1.vercel.app/)) usando `vercel.json` e rotas Serverless (`api/*.ts`) conectadas ao Supabase (`PEC-credenciamento`).
+
+1. No Supabase, aplique as migrações em `supabase/migrations/`.
+2. Na Vercel (**Settings → Environment Variables**), preencha as variáveis listadas em [`.env.vercel.example`](.env.vercel.example) (usando a chave `service_role` / `sb_secret` do Supabase em `SUPABASE_SERVICE_ROLE_KEY`).
+3. Para sincronizar o notebook local (SQLite) com a base na nuvem sempre que houver internet, preencha `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` no `.env` local.
+
+### Próxima etapa / Boas práticas
+
+Preserve sempre os tokens `PEC26-...` já emitidos em qualquer migração ou importação de dados.
