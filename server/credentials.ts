@@ -4,16 +4,25 @@ import QR from 'qrcode';
 import Excel from 'exceljs';
 import JSZip from 'jszip';
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
-import { formatBadgeId, type InvitationTheme } from '../shared/domain';
+import { AUTHORITY_CATEGORY, formatBadgeId, type InvitationTheme } from '../shared/domain';
+import type { AuditEventDTO } from '../shared/contracts';
 import { resolveProjectRoot } from './config';
 
 export interface CredentialPerson {
   id: number;
   badgeId?: string | null;
+  sector?: string | null;
+  vipTier?: string | null;
   name: string;
   role?: string;
+  team?: string;
   category: string;
   theme?: InvitationTheme;
+  time?: number;
+  origin?: {
+    station: string;
+    operator: string;
+  };
   token: string;
 }
 
@@ -23,7 +32,16 @@ const QR_PNG_OPTIONS = { width: 480, margin: 4, errorCorrectionLevel: 'M' as con
 
 function readAsset(name: string): Buffer {
   const root = resolveProjectRoot(__dirname);
-  return fs.readFileSync(path.join(root, 'assets', name));
+  const candidates = [
+    path.join(root, 'assets', name),
+    path.join(process.cwd(), 'assets', name),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return fs.readFileSync(candidate);
+    }
+  }
+  throw new Error(`Asset não encontrado: ${name}`);
 }
 
 function safePdfText(text: string, font: PDFFont): string {
@@ -293,4 +311,90 @@ export async function zipFor(people: CredentialPerson[]): Promise<Buffer> {
     zip.file(`${idLabel} - ${cleanName}.pdf`, await pdfFor([person]));
   }
   return zip.generateAsync({ type: 'nodebuffer' });
+}
+
+function formatDateTimePtBr(ts: number): string {
+  return new Date(ts).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' });
+}
+
+export async function presenceReport(
+  people: CredentialPerson[],
+  history: AuditEventDTO[]
+): Promise<Buffer> {
+  const workbook = new Excel.Workbook();
+
+  const sheet = workbook.addWorksheet('Presenças');
+  sheet.columns = [
+    { header: 'ID', width: 10 },
+    { header: 'Grupo', width: 14 },
+    { header: 'Nome', width: 34 },
+    { header: 'Cargo / Federação', width: 40 },
+    { header: 'Categoria', width: 24 },
+    { header: 'Modelo', width: 14 },
+    { header: 'Setor', width: 26 },
+    { header: 'Status', width: 16 },
+    { header: 'Chegada', width: 22 },
+    { header: 'Posto', width: 20 },
+    { header: 'Operador', width: 20 },
+  ];
+  sheet.getRow(1).font = { bold: true };
+
+  for (const p of people) {
+    const isAuth = p.category === AUTHORITY_CATEGORY;
+    const present = Number(p.time || 0) > 0;
+    sheet.addRow([
+      formatBadgeId(p.badgeId, p.id),
+      isAuth ? 'Autoridade' : 'Indicado',
+      p.name,
+      isAuth ? p.role || '' : p.team || '',
+      p.category,
+      isAuth ? (p.theme === 'prata' ? 'Prata VIP' : 'Dourado VVIP') : '-',
+      p.sector || '',
+      present ? 'Presente' : 'Aguardando',
+      present ? formatDateTimePtBr(Number(p.time)) : '',
+      p.origin?.station || '',
+      p.origin?.operator || '',
+    ]);
+  }
+
+  const auditSheet = workbook.addWorksheet('Histórico');
+  auditSheet.columns = [
+    { header: 'Horário', width: 22 },
+    { header: 'Lido offline', width: 22 },
+    { header: 'Nome', width: 32 },
+    { header: 'Operação', width: 14 },
+    { header: 'Método', width: 12 },
+    { header: 'Posto', width: 20 },
+    { header: 'Operador', width: 20 },
+    { header: 'Dispositivo', width: 28 },
+  ];
+  auditSheet.getRow(1).font = { bold: true };
+
+  const byId = new Map(people.map((p) => [p.id, p]));
+  for (const h of history) {
+    const p = byId.get(h.id);
+    auditSheet.addRow([
+      formatDateTimePtBr(h.time),
+      h.queuedAt ? formatDateTimePtBr(h.queuedAt) : '',
+      p?.name || `ID ${h.id}`,
+      h.type === 'reverter' ? 'Reversão' : 'Chegada',
+      h.method,
+      h.source.station,
+      h.source.operator,
+      h.source.device,
+    ]);
+  }
+
+  return Buffer.from(await workbook.xlsx.writeBuffer());
+}
+
+export function filterPeopleByTheme<T extends { category: string; theme?: InvitationTheme }>(
+  people: T[],
+  group: 'autoridades' | 'indicados' | 'todos',
+  themeParam: string | null
+): T[] {
+  if (group === 'autoridades' && (themeParam === 'dourado' || themeParam === 'prata')) {
+    return people.filter((p) => p.theme === themeParam);
+  }
+  return people;
 }

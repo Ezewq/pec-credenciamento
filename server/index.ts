@@ -14,7 +14,14 @@ import {
 } from '../shared/domain';
 import type { HealthDTO, OperateAction, SampleRequest } from '../shared/contracts';
 import { loadConfig, type ServerConfig } from './config';
-import { pdfFor, qrPng, spreadsheet, zipFor } from './credentials';
+import {
+  filterPeopleByTheme,
+  pdfFor,
+  presenceReport,
+  qrPng,
+  spreadsheet,
+  zipFor,
+} from './credentials';
 import { migrateLegacyJsonToSqlite } from './db/migrate-json';
 import { HttpError, SqliteEventRepository } from './db/repository';
 import { startSupabaseSync } from './sync/supabase-sync';
@@ -123,11 +130,6 @@ export function createAppServer(config: ServerConfig = loadConfig()): AppServer 
       throw new HttpError('Identificador inválido.', 400);
     }
 
-    const people = repo.getPeopleForExport(group, numericId);
-    if (people.length === 0) {
-      throw new HttpError('Nenhuma credencial disponível.', 404);
-    }
-
     const types = {
       qr: ['image/png', 'png'],
       pdf: ['application/pdf', 'pdf'],
@@ -136,6 +138,10 @@ export function createAppServer(config: ServerConfig = loadConfig()): AppServer 
         'xlsx',
       ],
       lote: ['application/zip', 'zip'],
+      relatorio: [
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'xlsx',
+      ],
     } as const;
 
     if (!kind || !(kind in types)) {
@@ -144,6 +150,30 @@ export function createAppServer(config: ServerConfig = loadConfig()): AppServer 
 
     const typedKind = kind as keyof typeof types;
     const [mime, ext] = types[typedKind];
+
+    if (typedKind === 'relatorio') {
+      const allPeople = repo.getPeopleForExport('todos');
+      const snap = repo.snapshot();
+      const buffer = await presenceReport(allPeople, snap.history);
+      res.writeHead(200, {
+        'Content-Type': mime,
+        'Cache-Control': 'no-store',
+        'Content-Disposition': 'attachment; filename="relatorio-presencas.xlsx"',
+      });
+      res.end(buffer);
+      return;
+    }
+
+    const themeParam = url.searchParams.get('tema');
+    const basePeople = repo.getPeopleForExport(group, numericId);
+    const people =
+      rawId === undefined && (typedKind === 'lote' || typedKind === 'planilha')
+        ? filterPeopleByTheme(basePeople, group, themeParam)
+        : basePeople;
+    if (people.length === 0) {
+      throw new HttpError('Nenhuma credencial disponível.', 404);
+    }
+
     let buffer: Buffer;
 
     switch (typedKind) {
@@ -174,7 +204,11 @@ export function createAppServer(config: ServerConfig = loadConfig()): AppServer 
 
     const disposition = url.searchParams.has('ver') ? 'inline' : 'attachment';
     const fileLabel =
-      rawId !== undefined ? formatBadgeId(people[0].badgeId, people[0].id) : group;
+      rawId !== undefined
+        ? formatBadgeId(people[0].badgeId, people[0].id)
+        : themeParam === 'dourado' || themeParam === 'prata'
+          ? `${group}-${themeParam}`
+          : group;
 
     res.writeHead(200, {
       'Content-Type': mime,

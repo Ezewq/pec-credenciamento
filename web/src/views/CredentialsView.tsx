@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import type { AuditEventDTO, PersonDTO } from '../../../shared/contracts';
-import { AUTHORITY_CATEGORY, formatBadgeId } from '../../../shared/domain';
+import {
+  AUTHORITY_CATEGORY,
+  formatBadgeId,
+  type InvitationTheme,
+} from '../../../shared/domain';
 import { formatClock, personDetail, personTitle } from '../utils/format';
 import {
   ParticipantsFilterBar,
@@ -8,13 +12,16 @@ import {
   type ParticipantGroup,
 } from '../components/ParticipantsFilterBar';
 
+type ThemeFilter = 'todos' | InvitationTheme;
+
 interface CredentialsViewProps {
   people: PersonDTO[];
   history: AuditEventDTO[];
   online: boolean;
   onOpenImportAuthorities: () => void;
   onOpenImportNominees: () => void;
-  onEditAuthority: (person: PersonDTO) => void;
+  onQuickAdd: (mode: 'autoridade' | 'indicado') => void;
+  onEditPerson: (person: PersonDTO) => void;
 }
 
 export function CredentialsView({
@@ -23,16 +30,25 @@ export function CredentialsView({
   online,
   onOpenImportAuthorities,
   onOpenImportNominees,
-  onEditAuthority,
+  onQuickAdd,
+  onEditPerson,
 }: CredentialsViewProps) {
   const [group, setGroup] = useState<ParticipantGroup>('autoridades');
+  const [themeFilter, setThemeFilter] = useState<ThemeFilter>('todos');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [limit, setLimit] = useState(8);
   const [showAudit, setShowAudit] = useState(false);
 
-  const rows = filterPeople(people, group, category, search);
+  const baseRows = filterPeople(people, group, category, search);
+  const rows =
+    group === 'autoridades' && themeFilter !== 'todos'
+      ? baseRows.filter((p) => p.theme === themeFilter)
+      : baseRows;
+
   const groupParam = group === 'autoridades' ? 'autoridades' : 'indicados';
+  const themeQuery =
+    group === 'autoridades' && themeFilter !== 'todos' ? `&tema=${themeFilter}` : '';
 
   return (
     <>
@@ -43,6 +59,7 @@ export function CredentialsView({
         onGroupChange={(nextGroup) => {
           setGroup(nextGroup);
           setCategory('');
+          setThemeFilter('todos');
           setLimit(8);
         }}
         search={search}
@@ -56,6 +73,36 @@ export function CredentialsView({
           setLimit(8);
         }}
       />
+
+      {group === 'autoridades' && (
+        <div
+          className="picks"
+          role="group"
+          aria-label="Filtrar modelo do exibível"
+          style={{ marginTop: 10 }}
+        >
+          {(
+            [
+              ['todos', 'Todos os modelos'],
+              ['dourado', 'Dourado (VVIP)'],
+              ['prata', 'Prata (VIP)'],
+            ] as const
+          ).map(([val, label]) => (
+            <button
+              key={val}
+              type="button"
+              data-theme-filter={val}
+              aria-pressed={themeFilter === val}
+              onClick={() => {
+                setThemeFilter(val);
+                setLimit(8);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div id="tools">
         <div className="actions">
@@ -74,10 +121,31 @@ export function CredentialsView({
           >
             Importar indicados
           </button>
+          <button
+            type="button"
+            id="quick-add-authority"
+            disabled={!online}
+            onClick={() => onQuickAdd('autoridade')}
+          >
+            + Nova autoridade
+          </button>
+          <button
+            type="button"
+            id="quick-add-nominee"
+            disabled={!online}
+            onClick={() => onQuickAdd('indicado')}
+          >
+            + Novo indicado
+          </button>
           {group === 'autoridades' && (
-            <a href={`/arquivo/lote?grupo=${groupParam}`}>Baixar lote ZIP</a>
+            <a href={`/arquivo/lote?grupo=${groupParam}${themeQuery}`}>
+              Baixar lote ZIP
+            </a>
           )}
-          <a href={`/arquivo/planilha?grupo=${groupParam}`}>Planilha com QR</a>
+          <a href={`/arquivo/planilha?grupo=${groupParam}${themeQuery}`}>
+            Planilha com QR
+          </a>
+          <a href="/arquivo/relatorio">Relatório (.xlsx)</a>
           <button
             type="button"
             id="log-toggle"
@@ -136,7 +204,9 @@ export function CredentialsView({
                   <article key={p.id} className="person-card">
                     {isAuthority && (
                       <span className={`badge-meta ${p.theme}`}>
-                        {`${badgeLabel} · ${p.theme === 'prata' ? 'Prata VIP' : 'Dourado VVIP'}`}
+                        {`${badgeLabel} · ${
+                          p.theme === 'prata' ? 'Prata VIP' : 'Dourado VVIP'
+                        }`}
                       </span>
                     )}
                     <strong>{personTitle(p)}</strong>
@@ -145,22 +215,24 @@ export function CredentialsView({
                     <div className="downloads">
                       {isAuthority && (
                         <>
-                          <a href={`/arquivo/pdf/${p.id}?ver`} target="_blank" rel="noreferrer">
+                          <a
+                            href={`/arquivo/pdf/${p.id}?ver`}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
                             Ver convite
                           </a>
                           <a href={`/arquivo/pdf/${p.id}`}>PDF</a>
                         </>
                       )}
                       <a href={`/arquivo/qr/${p.id}`}>QR PNG</a>
-                      {isAuthority && (
-                        <button
-                          type="button"
-                          disabled={!online}
-                          onClick={() => onEditAuthority(p)}
-                        >
-                          Editar
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        disabled={!online}
+                        onClick={() => onEditPerson(p)}
+                      >
+                        Editar
+                      </button>
                     </div>
                   </article>
                 );

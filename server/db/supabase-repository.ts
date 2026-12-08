@@ -178,7 +178,7 @@ export class SupabaseEventRepository {
     return {
       ok: true,
       revision,
-      db: 'sqlite', // Mantém contrato HealthDTO; modo nuvem identificado pelo caller
+      db: 'supabase',
       mode: this.demo ? 'demo' : 'evento',
     };
   }
@@ -405,11 +405,29 @@ export class SupabaseEventRepository {
 
       const nextName = action.name.trim();
       let nextRole = row.role;
-      if (row.category === AUTHORITY_CATEGORY && action.role !== undefined) {
-        if (!isValidText(action.role, MAX_ROLE_LENGTH)) {
-          bad(`Confira o cargo (até ${MAX_ROLE_LENGTH} caracteres).`);
+      let nextTeam = row.team;
+      let nextCategory: PersonCategory = row.category;
+      if (row.category === AUTHORITY_CATEGORY) {
+        if (action.role !== undefined) {
+          if (!isValidText(action.role, MAX_ROLE_LENGTH)) {
+            bad(`Confira o cargo (até ${MAX_ROLE_LENGTH} caracteres).`);
+          }
+          nextRole = action.role.trim();
         }
-        nextRole = action.role.trim();
+      } else {
+        if (action.team !== undefined) {
+          if (!isValidText(action.team, MAX_TEAM_LENGTH)) {
+            bad(`Confira a federação (até ${MAX_TEAM_LENGTH} caracteres).`);
+          }
+          nextTeam = action.team.trim();
+        }
+        if (action.category !== undefined) {
+          const parsedCat = parseNomineeCategory(action.category);
+          if (!parsedCat) {
+            bad(`Categoria inválida para indicado: ${action.category || '(vazia)'}`);
+          }
+          nextCategory = parsedCat;
+        }
       }
       const nextBadgeId =
         action.badgeId !== undefined
@@ -431,6 +449,8 @@ export class SupabaseEventRepository {
         .update({
           name: nextName,
           role: nextRole,
+          team: nextTeam,
+          category: nextCategory,
           badge_id: nextBadgeId,
           sector: nextSector,
           theme: nextTheme,

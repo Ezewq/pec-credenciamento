@@ -14,7 +14,7 @@
     "dev:server": "tsx watch server/index.ts",
     "dev:web": "vite",
     "migrate:json": "tsx scripts/migrate-json.ts",
-    "test": "node --import tsx --test tests/domain.test.ts tests/repository.test.ts tests/credentials.test.ts tests/legacy-pdf.test.ts tests/server.test.ts tests/offline.test.ts tests/supabase-repo.test.ts",
+    "test": "node --import tsx --test tests/domain.test.ts tests/repository.test.ts tests/credentials.test.ts tests/legacy-pdf.test.ts tests/server.test.ts tests/offline.test.ts tests/supabase-repo.test.ts tests/sync.test.ts",
     "test:interface": "node --import tsx --test tests/interface.test.ts"
   },
   "dependencies": {

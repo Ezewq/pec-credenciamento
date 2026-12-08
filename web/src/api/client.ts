@@ -25,13 +25,26 @@ export function isNetworkFailure(err: unknown): boolean {
   );
 }
 
+async function parseErrorMessage(res: Response, fallback: string): Promise<string> {
+  try {
+    const body = (await res.json()) as { error?: string };
+    if (body?.error) return body.error;
+  } catch {
+    // Ignore non-JSON error bodies
+  }
+  return fallback;
+}
+
 export async function fetchState(timeoutMs = 4000): Promise<SnapshotDTO> {
   const res = await fetch('/estado', {
     cache: 'no-store',
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) {
-    throw new ApiHttpError('Falha ao consultar a base.', res.status);
+    throw new ApiHttpError(
+      await parseErrorMessage(res, 'Falha ao consultar a base.'),
+      res.status
+    );
   }
   return (await res.json()) as SnapshotDTO;
 }
@@ -42,7 +55,10 @@ export async function fetchTvState(timeoutMs = 4000): Promise<TvSnapshotDTO> {
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) {
-    throw new ApiHttpError('Falha ao consultar a TV.', res.status);
+    throw new ApiHttpError(
+      await parseErrorMessage(res, 'Falha ao consultar a TV.'),
+      res.status
+    );
   }
   return (await res.json()) as TvSnapshotDTO;
 }

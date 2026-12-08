@@ -61,7 +61,7 @@ export interface TvSnapshotDTO {
 export interface HealthDTO {
   ok: boolean;
   revision: number;
-  db: 'sqlite';
+  db: 'sqlite' | 'supabase';
   mode: 'demo' | 'evento';
 }
 
@@ -107,6 +107,8 @@ export type OperateAction =
       badgeId?: string;
       sector?: string;
       theme?: InvitationTheme;
+      team?: string;
+      category?: string;
     };
 
 export interface OperateResult extends SnapshotDTO {

@@ -9,11 +9,17 @@ import type {
   TvSnapshotDTO,
 } from '../../../shared/contracts';
 import {
+  ApiHttpError,
   fetchState,
   fetchTvState,
   isNetworkFailure,
   postOperate,
 } from '../api/client';
+import {
+  playSuccessTone,
+  playVipArrivalTone,
+  playWarningTone,
+} from '../utils/sound';
 import { createBrowserOfflineStore } from '../offline/queueDb';
 import {
   OfflineSyncEngine,
@@ -87,6 +93,7 @@ export function useEventApp() {
   const [arrivalsQueue, setArrivalsQueue] = useState<ArrivalAlertItem[]>([]);
   const [offlineItems, setOfflineItems] = useState<OfflineQueueItem[]>([]);
   const [swWaiting, setSwWaiting] = useState<ServiceWorker | null>(null);
+  const [configError, setConfigError] = useState<string>('');
 
   const store = useMemo(() => createBrowserOfflineStore(), []);
   const syncEngine = useMemo(
@@ -130,12 +137,14 @@ export function useEventApp() {
         }
         if (newArrivals.length > 0) {
           setArrivalsQueue((current) => [...current, ...newArrivals]);
+          playVipArrivalTone();
         }
       }
 
       dataRef.current = next;
       setData(next);
       setOnline(true);
+      setConfigError('');
       void store.saveSnapshot(next);
     },
     [store]
@@ -164,6 +173,7 @@ export function useEventApp() {
         if (routeRef.current === 'tv') {
           setTvData(tv);
           setOnline(true);
+          setConfigError('');
         }
       } else {
         const snap = await fetchState();
@@ -174,7 +184,10 @@ export function useEventApp() {
           }
         }
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiHttpError && err.status === 503) {
+        setConfigError(err.message);
+      }
       setOnline(false);
     }
   }, [applySnapshot, drainOfflineQueue, syncEngine]);
@@ -305,11 +318,14 @@ export function useEventApp() {
           const result = await postOperate(action);
           applySnapshot(result);
           notify(result.message);
+          if (result.duplicate) playWarningTone();
+          else playSuccessTone();
           return { message: result.message, duplicate: result.duplicate };
         } catch (err) {
           if (!isNetworkFailure(err)) {
             const msg = err instanceof Error ? err.message : 'Não foi possível credenciar.';
             notify(msg);
+            playWarningTone();
             return { message: msg };
           }
           setOnline(false);
@@ -331,6 +347,8 @@ export function useEventApp() {
           ? `Já salvo neste aparelho · ${label}`
           : `Salvo no aparelho · aguardando base (${label})`;
         notify(message);
+        if (queued.alreadyQueued) playWarningTone();
+        else playSuccessTone();
         return { message, queuedOffline: true };
       }
 
@@ -345,6 +363,8 @@ export function useEventApp() {
           ? `Já salvo neste aparelho · ${params.person.name}`
           : `Salvo no aparelho · aguardando base (${params.person.name})`;
         notify(message);
+        if (queued.alreadyQueued) playWarningTone();
+        else playSuccessTone();
         return { message, queuedOffline: true };
       }
 
@@ -380,5 +400,6 @@ export function useEventApp() {
     checkIn,
     swWaiting,
     applyAppUpdate,
+    configError,
   };
 }

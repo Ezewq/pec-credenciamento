@@ -438,12 +438,28 @@ export class SqliteEventRepository implements EventRepository {
 
         const nextName = action.name.trim();
         let nextRole = existing.role;
+        let nextTeam = existing.team;
+        let nextCategory: PersonCategory = existing.category;
         if (existing.category === AUTHORITY_CATEGORY) {
           if (action.role !== undefined) {
             if (!isValidText(action.role, MAX_ROLE_LENGTH)) {
               bad(`Confira o cargo (até ${MAX_ROLE_LENGTH} caracteres).`);
             }
             nextRole = action.role.trim();
+          }
+        } else {
+          if (action.team !== undefined) {
+            if (!isValidText(action.team, MAX_TEAM_LENGTH)) {
+              bad(`Confira a federação (até ${MAX_TEAM_LENGTH} caracteres).`);
+            }
+            nextTeam = action.team.trim();
+          }
+          if (action.category !== undefined) {
+            const parsedCat = parseNomineeCategory(action.category);
+            if (!parsedCat) {
+              bad(`Categoria inválida para indicado: ${action.category || '(vazia)'}`);
+            }
+            nextCategory = parsedCat;
           }
         }
         const nextBadgeId =
@@ -464,10 +480,10 @@ export class SqliteEventRepository implements EventRepository {
         this.db
           .prepare(
             `UPDATE people
-             SET name = ?, role = ?, badge_id = ?, sector = ?, theme = ?, updated_at = ?
+             SET name = ?, role = ?, team = ?, category = ?, badge_id = ?, sector = ?, theme = ?, updated_at = ?
              WHERE id = ?`
           )
-          .run(nextName, nextRole, nextBadgeId, nextSector, nextTheme, now, existing.id);
+          .run(nextName, nextRole, nextTeam, nextCategory, nextBadgeId, nextSector, nextTheme, now, existing.id);
 
         this.enqueueOutbox(
           'person',
@@ -477,6 +493,8 @@ export class SqliteEventRepository implements EventRepository {
             externalId: existing.external_id,
             name: nextName,
             role: nextRole,
+            team: nextTeam,
+            category: nextCategory,
             badgeId: nextBadgeId,
             sector: nextSector,
             theme: nextTheme,

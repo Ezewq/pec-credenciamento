@@ -7,7 +7,14 @@ import {
   type InvitationTheme,
 } from '../shared/domain';
 import type { OperateAction, SampleRequest } from '../shared/contracts';
-import { pdfFor, qrPng, spreadsheet, zipFor } from './credentials';
+import {
+  filterPeopleByTheme,
+  pdfFor,
+  presenceReport,
+  qrPng,
+  spreadsheet,
+  zipFor,
+} from './credentials';
 import { HttpError } from './db/common';
 import { SupabaseEventRepository } from './db/supabase-repository';
 
@@ -71,7 +78,11 @@ export async function handleOperar(
     if (!contentType.includes('application/json')) {
       throw new HttpError('Content-Type inválido.', 403);
     }
-    const body = (await request.json()) as OperateAction;
+    const rawBody = await request.text();
+    if (Buffer.byteLength(rawBody, 'utf8') > 1_000_000) {
+      throw new HttpError('Lote muito grande.', 413);
+    }
+    const body = JSON.parse(rawBody) as OperateAction;
     return jsonResponse(await repo.operate(body));
   } catch (err) {
     return handleError(err);
@@ -142,11 +153,6 @@ export async function handleArquivo(
       throw new HttpError('Identificador inválido.', 400);
     }
 
-    const people = await repo.getPeopleForExport(group, numericId);
-    if (people.length === 0) {
-      throw new HttpError('Nenhuma credencial disponível.', 404);
-    }
-
     const types = {
       qr: ['image/png', 'png'],
       pdf: ['application/pdf', 'pdf'],
@@ -155,6 +161,10 @@ export async function handleArquivo(
         'xlsx',
       ],
       lote: ['application/zip', 'zip'],
+      relatorio: [
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'xlsx',
+      ],
     } as const;
 
     if (!kind || !(kind in types)) {
@@ -163,6 +173,33 @@ export async function handleArquivo(
 
     const typedKind = kind as keyof typeof types;
     const [mime, ext] = types[typedKind];
+
+    if (typedKind === 'relatorio') {
+      const [allPeople, snap] = await Promise.all([
+        repo.getPeopleForExport('todos'),
+        repo.snapshot(),
+      ]);
+      const buffer = await presenceReport(allPeople, snap.history);
+      return new Response(new Uint8Array(buffer), {
+        status: 200,
+        headers: {
+          'Content-Type': mime,
+          'Cache-Control': 'no-store',
+          'Content-Disposition': 'attachment; filename="relatorio-presencas.xlsx"',
+        },
+      });
+    }
+
+    const themeParam = url.searchParams.get('tema');
+    const basePeople = await repo.getPeopleForExport(group, numericId);
+    const people =
+      numericId === undefined && (typedKind === 'lote' || typedKind === 'planilha')
+        ? filterPeopleByTheme(basePeople, group, themeParam)
+        : basePeople;
+    if (people.length === 0) {
+      throw new HttpError('Nenhuma credencial disponível.', 404);
+    }
+
     let buffer: Buffer;
 
     switch (typedKind) {
@@ -204,7 +241,9 @@ export async function handleArquivo(
     const fileLabel =
       numericId !== undefined
         ? formatBadgeId(people[0].badgeId, people[0].id)
-        : group;
+        : themeParam === 'dourado' || themeParam === 'prata'
+          ? `${group}-${themeParam}`
+          : group;
 
     return new Response(new Uint8Array(buffer), {
       status: 200,

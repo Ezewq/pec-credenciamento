@@ -311,4 +311,31 @@ test('SupabaseEventRepository e handlers Vercel preservam tokens, privacidade da
   );
   assert.equal(authPdfRes.status, 200);
   assert.equal(authPdfRes.headers.get('content-type'), 'application/pdf');
+
+  // Filtro ?tema=dourado (auth foi editado para prata -> retorna 404) e relatório XLSX
+  const emptyGoldRes = await handleArquivo(
+    new Request('https://pec-credenciamentov1.vercel.app/api/arquivo?kind=lote&grupo=autoridades&tema=dourado'),
+    repo
+  );
+  assert.equal(emptyGoldRes.status, 404);
+
+  const reportRes = await handleArquivo(
+    new Request('https://pec-credenciamentov1.vercel.app/api/arquivo?kind=relatorio'),
+    repo
+  );
+  assert.equal(reportRes.status, 200);
+
+  // Editar indicado mantém o mesmo token
+  const athleteBefore = (await repo.getPeopleForExport('indicados', athlete.id))[0];
+  await repo.operate({
+    type: 'editar_pessoa',
+    id: athlete.id,
+    name: 'Caio Editado',
+    team: 'Natação',
+    category: 'Técnico',
+  });
+  const athleteAfter = (await repo.getPeopleForExport('indicados', athlete.id))[0];
+  assert.equal(athleteAfter.token, athleteBefore.token);
+  assert.equal(athleteAfter.team, 'Natação');
+  assert.equal(athleteAfter.category, 'Técnico');
 });

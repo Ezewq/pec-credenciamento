@@ -4,6 +4,7 @@ import { ArrivalModal } from './components/ArrivalModal';
 import { EditAuthorityModal } from './components/EditAuthorityModal';
 import { ImportAuthoritiesModal } from './components/ImportAuthoritiesModal';
 import { ImportNomineesModal } from './components/ImportNomineesModal';
+import { QuickAddModal, type QuickAddMode } from './components/QuickAddModal';
 import { ScannerModal } from './components/ScannerModal';
 import { StationModal } from './components/StationModal';
 import { useEventApp } from './hooks/useEventApp';
@@ -19,6 +20,7 @@ export function App() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [importAuthOpen, setImportAuthOpen] = useState(false);
   const [importNomineesOpen, setImportNomineesOpen] = useState(false);
+  const [quickAddMode, setQuickAddMode] = useState<QuickAddMode>(null);
   const [editingPerson, setEditingPerson] = useState<PersonDTO | null>(null);
   const pendingStationAction = useRef<((source: StationSource) => void) | null>(null);
 
@@ -65,6 +67,13 @@ export function App() {
           <button type="button" className="primary" onClick={app.applyAppUpdate}>
             Atualizar aplicativo
           </button>
+        </div>
+      )}
+
+      {app.configError && (
+        <div className="config-banner" role="alert">
+          <strong>Configuração pendente no servidor:</strong>{' '}
+          <span>{app.configError}</span>
         </div>
       )}
 
@@ -189,7 +198,8 @@ export function App() {
                   online={app.online}
                   onOpenImportAuthorities={() => setImportAuthOpen(true)}
                   onOpenImportNominees={() => setImportNomineesOpen(true)}
-                  onEditAuthority={(person) => setEditingPerson(person)}
+                  onQuickAdd={(mode) => setQuickAddMode(mode)}
+                  onEditPerson={(person) => setEditingPerson(person)}
                 />
               )}
             </section>
@@ -283,6 +293,27 @@ export function App() {
           return Boolean(res);
         }}
         onClose={() => setEditingPerson(null)}
+      />
+
+      <QuickAddModal
+        mode={quickAddMode}
+        online={app.online}
+        onAddAuthority={async (row) => {
+          const res = await app.operateOnlineOnly({
+            type: 'importar',
+            rows: [row],
+            theme: row.theme,
+          });
+          return Boolean(res);
+        }}
+        onAddNominee={async (row) => {
+          const res = await app.operateOnlineOnly({
+            type: 'importar_indicados',
+            rows: [row],
+          });
+          return Boolean(res);
+        }}
+        onClose={() => setQuickAddMode(null)}
       />
     </>
   );

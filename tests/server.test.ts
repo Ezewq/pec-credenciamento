@@ -113,12 +113,36 @@ test('API completa: /saude, /estado, /tv-estado, concorrência, idempotência, e
   const pdfDoc = await PDFDocument.load(await vipPdf.arrayBuffer());
   assert.equal(pdfDoc.getPageCount(), 1);
 
-  // Planilha e ZIP de autoridades
+  // Planilha e ZIP de autoridades (incluindo filtro ?tema=prata)
   const sheet = new Excel.Workbook();
   await sheet.xlsx.load(await (await fetch(url + '/arquivo/planilha?grupo=autoridades')).arrayBuffer());
   assert.equal(sheet.worksheets[0].getImages().length, 3);
   const zip = await JSZip.loadAsync(await (await fetch(url + '/arquivo/lote?grupo=autoridades')).arrayBuffer());
   assert.equal(Object.keys(zip.files).length, 3);
+  const zipPrata = await JSZip.loadAsync(await (await fetch(url + '/arquivo/lote?grupo=autoridades&tema=prata')).arrayBuffer());
+  assert.equal(Object.keys(zipPrata.files).length, 1);
+
+  // Editar indicado preserva token e valida categoria
+  const editAthlete = await post({
+    type: 'editar_pessoa',
+    id: athlete.id,
+    name: 'Atleta Editado',
+    team: 'Paratletismo',
+    category: 'Atleta masculino PcD',
+  });
+  assert.equal(editAthlete.status, 200);
+
+  // Relatório XLSX completo (Presenças + Histórico)
+  const reportRes = await fetch(url + '/arquivo/relatorio');
+  assert.equal(reportRes.status, 200);
+  const reportBook = new Excel.Workbook();
+  await reportBook.xlsx.load(await reportRes.arrayBuffer());
+  assert.deepEqual(
+    reportBook.worksheets.map((w) => w.name),
+    ['Presenças', 'Histórico']
+  );
+  assert.ok(reportBook.worksheets[0].rowCount >= 24);
+  assert.ok(reportBook.worksheets[1].rowCount >= 4);
 
   // /tv-estado estritamente sem pessoas ou histórico
   const tv = await get('/tv-estado');

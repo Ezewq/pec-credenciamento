@@ -91,6 +91,14 @@ small,
   font-weight: 600;
 }
 
+.config-banner {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  border-bottom: 1px solid var(--danger-border);
+  padding: 10px max(5vw, 20px);
+  font-size: 14px;
+}
+
 .hero {
   position: relative;
   overflow: hidden;
