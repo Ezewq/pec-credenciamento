@@ -1,0 +1,21 @@
+{
+  "name": "premio-esporte-ceara-demo",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "start": "node servidor.cjs",
+    "test": "node --test demo.test.cjs",
+    "test:interface": "node --test interface.test.cjs"
+  },
+  "dependencies": {
+    "exceljs": "4.4.0",
+    "jsqr": "1.4.0",
+    "jszip": "3.10.1",
+    "pdf-lib": "1.17.1",
+    "pngjs": "7.0.0",
+    "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.2"
+  }
+}

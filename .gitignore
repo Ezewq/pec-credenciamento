@@ -1,0 +1,7 @@
+node_modules/
+presencas-demo.json
+presencas-demo.json.tmp
+*.key
+*.pem
+*.pfx
+
